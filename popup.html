@@ -1,0 +1,440 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <style>
+        body {
+            width: 400px;
+            min-height: 400px;
+            margin: 0;
+            padding: 0;
+            font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Oxygen, Ubuntu, sans-serif;
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+        }
+        
+        .container {
+            padding: 20px;
+        }
+        
+        .header {
+            text-align: center;
+            color: white;
+            margin-bottom: 20px;
+        }
+        
+        .header h1 {
+            margin: 0;
+            font-size: 20px;
+            font-weight: 600;
+        }
+        
+        .status-card {
+            background: white;
+            border-radius: 12px;
+            padding: 15px;
+            margin-bottom: 15px;
+            box-shadow: 0 4px 6px rgba(0, 0, 0, 0.1);
+        }
+        
+        .status-row {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-bottom: 10px;
+        }
+        
+        .status-label {
+            color: #4a5568;
+            font-size: 14px;
+        }
+        
+        .status-value {
+            font-weight: 600;
+            color: #2d3748;
+        }
+        
+        .status-value.connected {
+            color: #48bb78;
+        }
+        
+        .status-value.disconnected {
+            color: #f56565;
+        }
+        
+        .toggle-switch {
+            position: relative;
+            width: 50px;
+            height: 24px;
+        }
+        
+        .toggle-switch input {
+            opacity: 0;
+            width: 0;
+            height: 0;
+        }
+        
+        .slider {
+            position: absolute;
+            cursor: pointer;
+            top: 0;
+            left: 0;
+            right: 0;
+            bottom: 0;
+            background-color: #cbd5e0;
+            transition: .4s;
+            border-radius: 24px;
+        }
+        
+        .slider:before {
+            position: absolute;
+            content: "";
+            height: 18px;
+            width: 18px;
+            left: 3px;
+            bottom: 3px;
+            background-color: white;
+            transition: .4s;
+            border-radius: 50%;
+        }
+        
+        input:checked + .slider {
+            background-color: #667eea;
+        }
+        
+        input:checked + .slider:before {
+            transform: translateX(26px);
+        }
+        
+        .section-title {
+            font-size: 16px;
+            font-weight: 600;
+            color: #2d3748;
+            margin-bottom: 12px;
+        }
+
+        .ptk-config-section {
+            background: white;
+            border-radius: 12px;
+            padding: 15px;
+            margin-top: 15px;
+            box-shadow: 0 4px 6px rgba(0, 0, 0, 0.1);
+        }
+
+        .ptk-item {
+            background: #f7fafc;
+            border-radius: 8px;
+            padding: 12px;
+            margin-bottom: 10px;
+            position: relative;
+        }
+
+        .ptk-item input[type="text"] {
+            width: 100%;
+            padding: 8px;
+            margin-bottom: 8px;
+            border: 1px solid #e2e8f0;
+            border-radius: 6px;
+            font-size: 13px;
+            box-sizing: border-box;
+        }
+
+        .ptk-item input[type="text"]:focus {
+            outline: none;
+            border-color: #667eea;
+        }
+
+        .ptk-item-controls {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-top: 8px;
+        }
+
+        .ptk-item-toggle {
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            font-size: 12px;
+            color: #4a5568;
+        }
+
+        .mini-toggle-switch {
+            position: relative;
+            width: 40px;
+            height: 20px;
+        }
+
+        .mini-toggle-switch input {
+            opacity: 0;
+            width: 0;
+            height: 0;
+        }
+
+        .mini-slider {
+            position: absolute;
+            cursor: pointer;
+            top: 0;
+            left: 0;
+            right: 0;
+            bottom: 0;
+            background-color: #cbd5e0;
+            transition: .4s;
+            border-radius: 20px;
+        }
+
+        .mini-slider:before {
+            position: absolute;
+            content: "";
+            height: 14px;
+            width: 14px;
+            left: 3px;
+            bottom: 3px;
+            background-color: white;
+            transition: .4s;
+            border-radius: 50%;
+        }
+
+        input:checked + .mini-slider {
+            background-color: #48bb78;
+        }
+
+        input:checked + .mini-slider:before {
+            transform: translateX(20px);
+        }
+
+        .btn-delete {
+            background: #f56565;
+            color: white;
+            border: none;
+            padding: 6px 12px;
+            border-radius: 6px;
+            font-size: 12px;
+            cursor: pointer;
+            transition: opacity 0.2s;
+        }
+
+        .btn-delete:hover {
+            opacity: 0.8;
+        }
+
+        .btn-add {
+            width: 100%;
+            background: #48bb78;
+            color: white;
+            border: none;
+            padding: 10px;
+            border-radius: 8px;
+            font-size: 14px;
+            font-weight: 600;
+            cursor: pointer;
+            transition: opacity 0.2s;
+            margin-top: 10px;
+        }
+
+        .btn-add:hover {
+            opacity: 0.9;
+        }
+
+        .empty-ptk {
+            text-align: center;
+            color: #a0aec0;
+            padding: 20px;
+            font-size: 14px;
+        }
+
+        .ptk-label {
+            font-size: 11px;
+            color: #718096;
+            margin-bottom: 4px;
+            font-weight: 500;
+        }
+
+        /* Legacy section (collapsible) */
+        .legacy-section summary {
+            cursor: pointer;
+            font-size: 13px;
+            color: #718096;
+            padding: 6px 0;
+            user-select: none;
+            outline: none;
+        }
+        .legacy-section summary::-webkit-details-marker { color: #cbd5e0; }
+        .legacy-section .status-row { padding: 4px 0; }
+
+        /* 自动登录网站样式 */
+        .site-item {
+            background: #f7fafc;
+            border-radius: 8px;
+            padding: 10px 12px;
+            margin-bottom: 8px;
+        }
+        .site-header {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 8px;
+        }
+        .site-name-display {
+            font-weight: 600;
+            font-size: 14px;
+            color: #2d3748;
+            flex: 1;
+            cursor: pointer;
+        }
+        .site-actions {
+            display: flex;
+            gap: 6px;
+            align-items: center;
+        }
+        .btn-edit, .btn-small {
+            background: #667eea;
+            color: white;
+            border: none;
+            padding: 4px 10px;
+            border-radius: 6px;
+            font-size: 12px;
+            cursor: pointer;
+        }
+        .btn-edit:hover { opacity: 0.9; }
+        .site-form {
+            display: none;
+            margin-top: 10px;
+            padding-top: 10px;
+            border-top: 1px solid #e2e8f0;
+        }
+        .site-form.open {
+            display: block;
+        }
+        .site-form input[type=text],
+        .site-form input[type=password] {
+            width: 100%;
+            padding: 7px 8px;
+            margin-bottom: 8px;
+            border: 1px solid #e2e8f0;
+            border-radius: 6px;
+            font-size: 13px;
+            box-sizing: border-box;
+        }
+        .site-form input:focus { outline: none; border-color: #667eea; }
+        .site-form .form-label {
+            font-size: 11px;
+            color: #718096;
+            margin-bottom: 3px;
+            font-weight: 500;
+        }
+        .radio-group {
+            display: flex;
+            gap: 12px;
+            margin-bottom: 8px;
+            font-size: 13px;
+            color: #4a5568;
+        }
+        .radio-group label {
+            display: flex;
+            align-items: center;
+            gap: 4px;
+            cursor: pointer;
+        }
+        .form-buttons {
+            display: flex;
+            gap: 6px;
+            margin-top: 8px;
+        }
+        .btn-save {
+            flex: 1;
+            background: #48bb78;
+            color: white;
+            border: none;
+            padding: 8px;
+            border-radius: 6px;
+            font-size: 13px;
+            font-weight: 600;
+            cursor: pointer;
+        }
+        .btn-cancel {
+            background: #cbd5e0;
+            color: #2d3748;
+            border: none;
+            padding: 8px 14px;
+            border-radius: 6px;
+            font-size: 13px;
+            cursor: pointer;
+        }
+        .conditional-field {
+            display: none;
+        }
+        .conditional-field.show {
+            display: block;
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <div class="header">
+            <h1>自动登录工具</h1>
+        </div>
+
+        <!-- 主开关 -->
+        <div class="status-card">
+            <div class="status-row">
+                <span class="status-label">自动填充总开关</span>
+                <label class="toggle-switch">
+                    <input type="checkbox" id="autoFillToggle" checked>
+                    <span class="slider"></span>
+                </label>
+            </div>
+            <div class="status-row">
+                <span class="status-label">PTK 自动插入</span>
+                <label class="toggle-switch">
+                    <input type="checkbox" id="ptkToggle" checked>
+                    <span class="slider"></span>
+                </label>
+            </div>
+        </div>
+
+        <!-- 网站自动登录（新统一系统） -->
+        <div class="ptk-config-section">
+            <div class="section-title">网站自动登录</div>
+            <div id="siteList"></div>
+            <button id="addSiteBtn" class="btn-add">+ 添加新网站</button>
+        </div>
+
+        <!-- PTK 配置 -->
+        <div class="ptk-config-section">
+            <div class="section-title">PTK 配置管理</div>
+            <div id="ptkConfigList"></div>
+            <button id="addPtkBtn" class="btn-add">+ 添加新配置</button>
+        </div>
+
+        <!-- 旧版硬编码开关（待迁移） -->
+        <div class="status-card legacy-section">
+            <details>
+                <summary>旧版自动登录开关（Freee / AWS / kintone）</summary>
+                <div class="status-row">
+                    <span class="status-label">Freee 自动登录</span>
+                    <label class="toggle-switch">
+                        <input type="checkbox" id="freeeToggle" checked>
+                        <span class="slider"></span>
+                    </label>
+                </div>
+                <div class="status-row">
+                    <span class="status-label">AWS 自动登录</span>
+                    <label class="toggle-switch">
+                        <input type="checkbox" id="awsToggle" checked>
+                        <span class="slider"></span>
+                    </label>
+                </div>
+                <div class="status-row">
+                    <span class="status-label">kintone 自动登录</span>
+                    <label class="toggle-switch">
+                        <input type="checkbox" id="kintoneToggle" checked>
+                        <span class="slider"></span>
+                    </label>
+                </div>
+            </details>
+        </div>
+    </div>
+
+    <script src="popup.js"></script>
+</body>
+</html>

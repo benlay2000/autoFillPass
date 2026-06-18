@@ -1,0 +1,112 @@
+<!DOCTYPE html>
+<html>
+<head>
+    <title>Create Extension Icons</title>
+    <style>
+        body {
+            font-family: Arial, sans-serif;
+            padding: 20px;
+            background: #f0f0f0;
+        }
+        canvas {
+            border: 1px solid #ccc;
+            margin: 10px;
+            background: white;
+        }
+        button {
+            padding: 10px 20px;
+            margin: 10px;
+            background: #667eea;
+            color: white;
+            border: none;
+            border-radius: 5px;
+            cursor: pointer;
+        }
+        button:hover {
+            background: #5a67d8;
+        }
+        .instructions {
+            background: white;
+            padding: 15px;
+            border-radius: 5px;
+            margin-bottom: 20px;
+        }
+    </style>
+</head>
+<body>
+    <div class="instructions">
+        <h2>生成扩展图标</h2>
+        <p>点击下方按钮生成图标，然后右键保存每个图片：</p>
+        <ol>
+            <li>右键点击第一个图标 → 另存为 → 命名为 "icon16.png"</li>
+            <li>右键点击第二个图标 → 另存为 → 命名为 "icon48.png"</li>
+            <li>右键点击第三个图标 → 另存为 → 命名为 "icon128.png"</li>
+        </ol>
+    </div>
+    
+    <button onclick="generateIcons()">生成图标</button>
+    
+    <div id="canvasContainer"></div>
+    
+    <script>
+        function generateIcons() {
+            const sizes = [16, 48, 128];
+            const container = document.getElementById('canvasContainer');
+            container.innerHTML = '';
+            
+            sizes.forEach(size => {
+                const canvas = document.createElement('canvas');
+                canvas.width = size;
+                canvas.height = size;
+                const ctx = canvas.getContext('2d');
+                
+                // 创建渐变背景
+                const gradient = ctx.createLinearGradient(0, 0, size, size);
+                gradient.addColorStop(0, '#667eea');
+                gradient.addColorStop(1, '#764ba2');
+                ctx.fillStyle = gradient;
+                ctx.fillRect(0, 0, size, size);
+                
+                // 绘制邮件图标
+                ctx.strokeStyle = 'white';
+                ctx.fillStyle = 'white';
+                ctx.lineWidth = Math.max(1, size / 16);
+                
+                // 邮件信封
+                const margin = size * 0.2;
+                const envWidth = size - margin * 2;
+                const envHeight = envWidth * 0.65;
+                const envY = (size - envHeight) / 2;
+                
+                // 绘制信封主体
+                ctx.strokeRect(margin, envY, envWidth, envHeight);
+                
+                // 绘制信封顶部的V形
+                ctx.beginPath();
+                ctx.moveTo(margin, envY);
+                ctx.lineTo(size / 2, envY + envHeight * 0.4);
+                ctx.lineTo(size - margin, envY);
+                ctx.stroke();
+                
+                // 添加验证码符号（如果图标足够大）
+                if (size >= 48) {
+                    ctx.font = `bold ${size * 0.25}px Arial`;
+                    ctx.textAlign = 'center';
+                    ctx.textBaseline = 'middle';
+                    ctx.fillText('✓', size / 2, envY + envHeight * 0.7);
+                }
+                
+                container.appendChild(canvas);
+                
+                // 添加下载提示
+                const label = document.createElement('div');
+                label.innerHTML = `<small>icon${size}.png (${size}x${size})</small>`;
+                container.appendChild(label);
+            });
+        }
+        
+        // 页面加载时自动生成
+        window.onload = generateIcons;
+    </script>
+</body>
+</html>
