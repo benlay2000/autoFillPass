@@ -261,7 +261,7 @@
         .legacy-section summary::-webkit-details-marker { color: #cbd5e0; }
         .legacy-section .status-row { padding: 4px 0; }
 
-        /* 自动登录网站样式 */
+        /* 自動ログインサイトのスタイル */
         .site-item {
             background: #f7fafc;
             border-radius: 8px;
@@ -371,61 +371,47 @@
 <body>
     <div class="container">
         <div class="header">
-            <h1>自动登录工具</h1>
+            <h1>自動ログインツール</h1>
         </div>
 
-        <!-- 主开关 -->
+        <!-- メインスイッチ -->
         <div class="status-card">
             <div class="status-row">
-                <span class="status-label">自动填充总开关</span>
+                <span class="status-label">自動入力の全体スイッチ</span>
                 <label class="toggle-switch">
                     <input type="checkbox" id="autoFillToggle" checked>
                     <span class="slider"></span>
                 </label>
             </div>
-            <div class="status-row">
-                <span class="status-label">PTK 自动插入</span>
-                <label class="toggle-switch">
-                    <input type="checkbox" id="ptkToggle" checked>
-                    <span class="slider"></span>
-                </label>
-            </div>
         </div>
 
-        <!-- 网站自动登录（新统一系统） -->
+        <!-- サイト自動ログイン（新統合システム） -->
         <div class="ptk-config-section">
-            <div class="section-title">网站自动登录</div>
+            <div class="section-title">サイト自動ログイン</div>
             <div id="siteList"></div>
-            <button id="addSiteBtn" class="btn-add">+ 添加新网站</button>
+            <button id="addSiteBtn" class="btn-add">+ 新しいサイトを追加</button>
         </div>
 
-        <!-- PTK 配置 -->
-        <div class="ptk-config-section">
-            <div class="section-title">PTK 配置管理</div>
-            <div id="ptkConfigList"></div>
-            <button id="addPtkBtn" class="btn-add">+ 添加新配置</button>
-        </div>
-
-        <!-- 旧版硬编码开关（待迁移） -->
+        <!-- 旧版ハードコードスイッチ（移行予定） -->
         <div class="status-card legacy-section">
             <details>
-                <summary>旧版自动登录开关（Freee / AWS / kintone）</summary>
+                <summary>旧版自動ログインスイッチ（Freee / AWS / kintone）</summary>
                 <div class="status-row">
-                    <span class="status-label">Freee 自动登录</span>
+                    <span class="status-label">Freee 自動ログイン</span>
                     <label class="toggle-switch">
                         <input type="checkbox" id="freeeToggle" checked>
                         <span class="slider"></span>
                     </label>
                 </div>
                 <div class="status-row">
-                    <span class="status-label">AWS 自动登录</span>
+                    <span class="status-label">AWS 自動ログイン</span>
                     <label class="toggle-switch">
                         <input type="checkbox" id="awsToggle" checked>
                         <span class="slider"></span>
                     </label>
                 </div>
                 <div class="status-row">
-                    <span class="status-label">kintone 自动登录</span>
+                    <span class="status-label">kintone 自動ログイン</span>
                     <label class="toggle-switch">
                         <input type="checkbox" id="kintoneToggle" checked>
                         <span class="slider"></span>

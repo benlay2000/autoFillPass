@@ -35,16 +35,16 @@
 </head>
 <body>
     <div class="instructions">
-        <h2>生成扩展图标</h2>
-        <p>点击下方按钮生成图标，然后右键保存每个图片：</p>
+        <h2>拡張機能アイコンを生成</h2>
+        <p>下のボタンをクリックしてアイコンを生成し、各画像を右クリックで保存してください：</p>
         <ol>
-            <li>右键点击第一个图标 → 另存为 → 命名为 "icon16.png"</li>
-            <li>右键点击第二个图标 → 另存为 → 命名为 "icon48.png"</li>
-            <li>右键点击第三个图标 → 另存为 → 命名为 "icon128.png"</li>
+            <li>1つ目のアイコンを右クリック → 名前を付けて保存 → "icon16.png" という名前で保存</li>
+            <li>2つ目のアイコンを右クリック → 名前を付けて保存 → "icon48.png" という名前で保存</li>
+            <li>3つ目のアイコンを右クリック → 名前を付けて保存 → "icon128.png" という名前で保存</li>
         </ol>
     </div>
     
-    <button onclick="generateIcons()">生成图标</button>
+    <button onclick="generateIcons()">アイコンを生成</button>
     
     <div id="canvasContainer"></div>
     
@@ -60,35 +60,35 @@
                 canvas.height = size;
                 const ctx = canvas.getContext('2d');
                 
-                // 创建渐变背景
+                // グラデーション背景を作成
                 const gradient = ctx.createLinearGradient(0, 0, size, size);
                 gradient.addColorStop(0, '#667eea');
                 gradient.addColorStop(1, '#764ba2');
                 ctx.fillStyle = gradient;
                 ctx.fillRect(0, 0, size, size);
                 
-                // 绘制邮件图标
+                // メールアイコンを描画
                 ctx.strokeStyle = 'white';
                 ctx.fillStyle = 'white';
                 ctx.lineWidth = Math.max(1, size / 16);
                 
-                // 邮件信封
+                // メールの封筒
                 const margin = size * 0.2;
                 const envWidth = size - margin * 2;
                 const envHeight = envWidth * 0.65;
                 const envY = (size - envHeight) / 2;
                 
-                // 绘制信封主体
+                // 封筒の本体を描画
                 ctx.strokeRect(margin, envY, envWidth, envHeight);
                 
-                // 绘制信封顶部的V形
+                // 封筒上部のV字を描画
                 ctx.beginPath();
                 ctx.moveTo(margin, envY);
                 ctx.lineTo(size / 2, envY + envHeight * 0.4);
                 ctx.lineTo(size - margin, envY);
                 ctx.stroke();
                 
-                // 添加验证码符号（如果图标足够大）
+                // 認証コード記号を追加（アイコンが十分大きい場合）
                 if (size >= 48) {
                     ctx.font = `bold ${size * 0.25}px Arial`;
                     ctx.textAlign = 'center';
@@ -98,14 +98,14 @@
                 
                 container.appendChild(canvas);
                 
-                // 添加下载提示
+                // ダウンロード用ラベルを追加
                 const label = document.createElement('div');
                 label.innerHTML = `<small>icon${size}.png (${size}x${size})</small>`;
                 container.appendChild(label);
             });
         }
         
-        // 页面加载时自动生成
+        // ページ読み込み時に自動生成
         window.onload = generateIcons;
     </script>
 </body>

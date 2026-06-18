@@ -3,26 +3,8 @@ let authToken = null;
 chrome.runtime.onInstalled.addListener(() => {
   console.log('Gmail Auto-Fill Extension installed');
 
-  // 初始化默认PTK配置
-  chrome.storage.local.get(['ptkConfigs', 'autoLoginSites'], (result) => {
-    if (!result.ptkConfigs || result.ptkConfigs.length === 0) {
-      const defaultPtkConfigs = [
-        {
-          domain: 'www.premiervalue.shop',
-          ptkValue: '9a8f4a73fd8ba9b759bd4c7fd4caf6d8261a9b73',
-          enabled: true
-        },
-        {
-          domain: 'www.luxaria.jp',
-          ptkValue: '1f3ea7c54d41d7877609572999e89bfc17428b28',
-          enabled: true
-        }
-      ];
-      chrome.storage.local.set({ ptkConfigs: defaultPtkConfigs });
-      console.log('Default PTK configs initialized');
-    }
-
-    // 初始化默认自动登录网站配置
+  // デフォルトの自動ログインサイト設定を初期化
+  chrome.storage.local.get(['autoLoginSites'], (result) => {
     if (!result.autoLoginSites || result.autoLoginSites.length === 0) {
       const defaultAutoLoginSites = [
         {
@@ -197,18 +179,18 @@ function stripHtml(html) {
 
 async function notifyContentScripts(codeInfo) {
   try {
-    // 获取所有标签页
+    // すべてのタブを取得
     const tabs = await chrome.tabs.query({});
     
     for (const tab of tabs) {
       try {
-        // 向每个标签页的content script发送验证码
+        // 各タブの content script に認証コードを送信
         await chrome.tabs.sendMessage(tab.id, {
           action: 'newVerificationCode',
           code: codeInfo
         });
       } catch (error) {
-        // 某些标签页可能没有content script，忽略错误
+        // 一部のタブには content script がない場合があるため、エラーを無視
         // console.log('Could not send to tab:', tab.id);
       }
     }

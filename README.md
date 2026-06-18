@@ -1,53 +1,52 @@
-# benlay tools — 自动登录 / 自动填充 Chrome 扩展
+# benlay tools — 自動ログイン / 自動入力 Chrome 拡張機能
 
-一个 Manifest V3 的 Chrome 扩展，用于自动化常见登录与验证码填充流程：
+ログインと認証コード入力を自動化する Manifest V3 の Chrome 拡張機能です。
 
-- **Makeshop 验证码自动填充** —— 从 Gmail（只读权限）读取 Makeshop 发来的验证码并自动填入表单
-- **自动登录** —— 支持 Freee / AWS / kintone（生产 + 开发）的用户名、密码、TOTP 两步验证码自动填充
-- **PTK 自动插入** —— 按域名映射自动插入 PTK 值
-- **统一自动登录系统** —— 通过弹窗(popup)配置任意网站的自动登录规则
-- 所有功能均可在扩展弹窗中通过开关单独启用/禁用
+- **Makeshop 認証コードの自動入力** —— Gmail（読み取り専用）から Makeshop の認証コードを取得し、フォームへ自動入力します
+- **自動ログイン** —— Freee / AWS / kintone（本番・開発）のユーザー名・パスワード・TOTP（2段階認証コード）を自動入力します
+- **統合自動ログインシステム** —— ポップアップ画面から任意のサイトの自動ログイン設定を登録できます
+- すべての機能は拡張機能のポップアップからスイッチで個別に有効化／無効化できます
 
-## ⚠️ 安全须知（请先阅读）
+## ⚠️ セキュリティに関する注意（最初にお読みください）
 
-- **不要把任何真实密码 / OTP 密钥硬编码进源码并提交。** 本仓库已将凭据清空，所有账号信息应通过扩展弹窗填入，保存在浏览器本地的 `chrome.storage` 中。
-- `.gitignore` 已排除 `.secrets-backup/`、`*.local.js` 等可能含敏感信息的路径。
-- TOTP 种子（OTP 密钥）等同于长期密码，请妥善保管。
+- **実際のパスワードや OTP シークレットをソースコードにハードコードしてコミットしないでください。** 本リポジトリでは認証情報をすべて空にしてあります。アカウント情報は拡張機能のポップアップから入力し、ブラウザのローカル `chrome.storage` に保存してください。
+- `.gitignore` で `.secrets-backup/`、`*.local.js` など機密情報を含む可能性のあるパスを除外しています。
+- TOTP シークレット（OTP キー）は長期パスワードと同等です。厳重に管理してください。
 
-## 安装（开发者模式加载）
+## インストール（デベロッパーモードで読み込み）
 
-1. 打开 `chrome://extensions/`
-2. 右上角开启「开发者模式」
-3. 点击「加载已解压的扩展程序」，选择本项目文件夹
-4. 首次使用 Gmail 验证码功能时会触发 Google OAuth 授权（仅 `gmail.readonly`）
+1. `chrome://extensions/` を開きます
+2. 右上の「デベロッパーモード」をオンにします
+3. 「パッケージ化されていない拡張機能を読み込む」をクリックし、本プロジェクトのフォルダを選択します
+4. Gmail の認証コード機能を初めて使う際に Google OAuth の認可（`gmail.readonly` のみ）が表示されます
 
-> `manifest.json` 中的 `oauth2.client_id` 为该扩展自己的 OAuth 客户端 ID。若你 fork 后自行发布，请替换为你自己的 Google Cloud OAuth 客户端 ID。
+> `manifest.json` の `oauth2.client_id` はこの拡張機能専用の OAuth クライアント ID です。フォークして自分で公開する場合は、ご自身の Google Cloud OAuth クライアント ID に差し替えてください。
 
-## 配置
+## 設定
 
-打开扩展弹窗，填入对应账号的用户名 / 密码 / OTP 密钥（Base32 格式）。详见 [CONFIG_GUIDE.md](CONFIG_GUIDE.md)。
+拡張機能のポップアップを開き、各アカウントのユーザー名・パスワード・OTP キー（Base32 形式）を入力します。詳細は [CONFIG_GUIDE.md](CONFIG_GUIDE.md) を参照してください。
 
-- 安装与初始设置：[SETUP.md](SETUP.md)
-- 调试说明：[DEBUG.md](DEBUG.md)
+- インストールと初期設定：[SETUP.md](SETUP.md)
+- デバッグ手順：[DEBUG.md](DEBUG.md)
 
-## 文件结构
+## ファイル構成
 
-| 文件 | 说明 |
-|------|------|
-| `manifest.json` | 扩展清单（MV3） |
-| `background.js` | Service worker，负责 Gmail API 调用与读取验证码 |
-| `content.js` | 内容脚本，负责检测页面并填充表单 / 自动登录 |
-| `otp.js` | TOTP（基于时间的一次性密码）生成 |
-| `popup.html` / `popup.js` | 扩展弹窗 UI 与配置逻辑 |
-| `icon16/48/128.png` | 扩展图标 |
-| `create-icons.html` | 生成图标的辅助页面 |
+| ファイル | 説明 |
+|----------|------|
+| `manifest.json` | 拡張機能マニフェスト（MV3） |
+| `background.js` | Service worker。Gmail API 呼び出しと認証コード取得を担当 |
+| `content.js` | コンテンツスクリプト。ページ検出とフォーム入力／自動ログインを担当 |
+| `otp.js` | TOTP（時間ベースのワンタイムパスワード）生成 |
+| `popup.html` / `popup.js` | ポップアップ UI と設定ロジック |
+| `icon16/48/128.png` | 拡張機能アイコン |
+| `create-icons.html` | アイコン生成用の補助ページ |
 
-## 权限说明
+## 権限について
 
-- `activeTab` / `scripting`：在当前页面注入并执行填充逻辑
-- `storage`：本地保存账号配置与开关状态
-- `identity` + `host_permissions: googleapis.com`：通过 OAuth 读取 Gmail 中的验证码邮件（只读）
+- `activeTab` / `scripting`：現在のページに入力ロジックを注入・実行します
+- `storage`：アカウント設定とスイッチの状態をローカルに保存します
+- `identity` + `host_permissions: googleapis.com`：OAuth 経由で Gmail の認証コードメールを読み取ります（読み取り専用）
 
-## 许可
+## ライセンス
 
-尚未指定开源许可。如需对外开放，请在仓库中添加 `LICENSE` 文件（例如 MIT）。
+ライセンスは未指定です。公開する場合は、リポジトリに `LICENSE` ファイル（例：MIT）を追加してください。

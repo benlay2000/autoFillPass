@@ -23,7 +23,16 @@
   },
   "content_scripts": [
     {
-      "matches": ["<all_urls>"],
+      "matches": [
+        "https://*.makeshop.jp/*",
+        "https://*.makeshop.com/*",
+        "https://*.freee.co.jp/*",
+        "https://signin.aws.amazon.com/*",
+        "https://console.aws.amazon.com/*",
+        "https://*.console.aws.amazon.com/*",
+        "https://ourvalue.cybozu.com/*",
+        "https://dev-ourvalue.cybozu.com/*"
+      ],
       "js": ["otp.js", "content.js"],
       "run_at": "document_start",
       "all_frames": true

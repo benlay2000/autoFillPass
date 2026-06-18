@@ -1,4 +1,4 @@
-// 简化的TOTP (Time-based One-Time Password) 实现
+// 簡易版 TOTP (Time-based One-Time Password) 実装
 
 function base32Decode(base32) {
   const alphabet = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ234567';
@@ -67,5 +67,5 @@ async function generateTOTP(secret, timeStep = 30) {
   };
 }
 
-// 导出函数
+// 関数をエクスポート
 window.generateTOTP = generateTOTP;

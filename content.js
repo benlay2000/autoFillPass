@@ -1,58 +1,52 @@
 let isAutoFillEnabled = true;
-let isPtkEnabled = true; // PTK自动插入开关
-let isFreeeAutoFillEnabled = true; // Freee自动填充开关
-let isAwsAutoFillEnabled = true; // AWS自动填充开关
-let isKintoneAutoFillEnabled = true; // kintone自动填充开关
+let isFreeeAutoFillEnabled = true; // Freee自動入力の有効/無効スイッチ
+let isAwsAutoFillEnabled = true; // AWS自動入力の有効/無効スイッチ
+let isKintoneAutoFillEnabled = true; // kintone自動入力の有効/無効スイッチ
 let lastFilledCode = null;
 let lastFilledTime = 0;
 let makeshopFieldTimer = null;
 let cachedCode = null;
 let codeCheckCount = 0;
-let pageLoadTime = Date.now(); // 记录页面加载时间
+let pageLoadTime = Date.now(); // ページ読み込み時刻を記録
 
-// 新统一自动登录系统的网站配置
+// 新しい統合自動ログインシステムのサイト設定
 let autoLoginSites = [];
-let activeSite = null; // 当前页面匹配的网站配置
+let activeSite = null; // 現在のページに一致したサイト設定
 
-// Domain to PTK value mapping - 从storage加载
-let DOMAIN_PTK_MAP = {};
-
-// Freee配置 - 通过扩展弹窗(popup)填入，保存在 chrome.storage
-// ⚠️ 请勿在此硬编码真实密码/OTP密钥；留空即可，运行时从 storage 读取
+// Freee設定 - 拡張機能のポップアップ(popup)から入力し、chrome.storage に保存
+// ⚠️ ここに実際のパスワード/OTPキーをハードコードしないでください。空のままにし、実行時に storage から読み込みます
 let freeeConfig = {
-  username: '',  // 在扩展弹窗中填入你的Freee用户名
-  password: '',  // 在扩展弹窗中填入你的Freee密码
-  otpSecret: ''  // 在扩展弹窗中填入你的Freee OTP密钥 (Base32)
+  username: '',  // 拡張機能のポップアップでFreeeのユーザー名を入力
+  password: '',  // 拡張機能のポップアップでFreeeのパスワードを入力
+  otpSecret: ''  // 拡張機能のポップアップでFreeeのOTPキー (Base32) を入力
 };
 
-// AWS配置 - 通过扩展弹窗(popup)填入，保存在 chrome.storage
+// AWS設定 - 拡張機能のポップアップ(popup)から入力し、chrome.storage に保存
 let awsConfig = {
-  accountId: '',  // 在扩展弹窗中填入你的AWS账号ID
-  username: '',   // 在扩展弹窗中填入你的AWS用户名/邮箱
-  password: '',   // 在扩展弹窗中填入你的AWS密码
-  otpSecret: ''   // 在扩展弹窗中填入你的AWS MFA密钥 (Base32)
+  accountId: '',  // 拡張機能のポップアップでAWSのアカウントIDを入力
+  username: '',   // 拡張機能のポップアップでAWSのユーザー名/メールアドレスを入力
+  password: '',   // 拡張機能のポップアップでAWSのパスワードを入力
+  otpSecret: ''   // 拡張機能のポップアップでAWSのMFAキー (Base32) を入力
 };
 
-// kintone生产环境配置 (ourvalue.cybozu.com) - 通过扩展弹窗(popup)填入
+// kintone本番環境の設定 (ourvalue.cybozu.com) - 拡張機能のポップアップ(popup)から入力
 let kintoneConfig = {
   username: '',
   password: '',
   otpSecret: ''
 };
 
-// kintone开发环境配置 (dev-ourvalue.cybozu.com) - 通过扩展弹窗(popup)填入
+// kintone開発環境の設定 (dev-ourvalue.cybozu.com) - 拡張機能のポップアップ(popup)から入力
 let kintoneDevConfig = {
   username: '',
   password: '',
   otpSecret: ''
 };
 
-// 安全地获取存储设置
+// ストレージ設定を安全に取得する
 try {
   chrome.storage.local.get([
     'autoFillEnabled',
-    'ptkEnabled',
-    'ptkConfigs',
     'freeeAutoFillEnabled',
     'freeeUsername',
     'freeePassword',
@@ -68,35 +62,21 @@ try {
       console.log('Error getting storage:', chrome.runtime.lastError);
     } else {
       isAutoFillEnabled = result.autoFillEnabled !== false;
-      isPtkEnabled = result.ptkEnabled !== false;
       isFreeeAutoFillEnabled = result.freeeAutoFillEnabled !== false;
       isAwsAutoFillEnabled = result.awsAutoFillEnabled !== false;
       isKintoneAutoFillEnabled = result.kintoneAutoFillEnabled !== false;
 
-      // 加载PTK配置
-      if (result.ptkConfigs && Array.isArray(result.ptkConfigs)) {
-        DOMAIN_PTK_MAP = {};
-        result.ptkConfigs.forEach(config => {
-          if (config.domain && config.ptkValue && config.enabled) {
-            DOMAIN_PTK_MAP[config.domain] = config.ptkValue;
-          }
-        });
-      }
-
-      // PTK map is now loaded — run PTK check immediately
-      checkAndInsertPTK();
-
-      // 加载Freee配置 - 如果storage有值则覆盖代码中的默认值
+      // Freee設定を読み込む - storageに値があればコード内のデフォルト値を上書き
       if (result.freeeUsername) freeeConfig.username = result.freeeUsername;
       if (result.freeePassword) freeeConfig.password = result.freeePassword;
       if (result.freeeOtpSecret) freeeConfig.otpSecret = result.freeeOtpSecret;
 
-      // 加载AWS配置 - 如果storage有值则覆盖代码中的默认值
+      // AWS設定を読み込む - storageに値があればコード内のデフォルト値を上書き
       if (result.awsUsername) awsConfig.username = result.awsUsername;
       if (result.awsPassword) awsConfig.password = result.awsPassword;
       if (result.awsOtpSecret) awsConfig.otpSecret = result.awsOtpSecret;
 
-      // 加载自动登录网站配置
+      // 自動ログインサイトの設定を読み込む
       autoLoginSites = Array.isArray(result.autoLoginSites) ? result.autoLoginSites : [];
       initAutoLoginSystem();
     }
@@ -112,9 +92,6 @@ chrome.storage.onChanged.addListener((changes, namespace) => {
     if (changes.autoFillEnabled) {
       isAutoFillEnabled = changes.autoFillEnabled.newValue;
     }
-    if (changes.ptkEnabled) {
-      isPtkEnabled = changes.ptkEnabled.newValue;
-    }
     if (changes.freeeAutoFillEnabled) {
       isFreeeAutoFillEnabled = changes.freeeAutoFillEnabled.newValue;
     }
@@ -124,23 +101,11 @@ chrome.storage.onChanged.addListener((changes, namespace) => {
     if (changes.kintoneAutoFillEnabled) {
       isKintoneAutoFillEnabled = changes.kintoneAutoFillEnabled.newValue;
     }
-    if (changes.ptkConfigs) {
-      // 更新PTK配置映射
-      const ptkConfigs = changes.ptkConfigs.newValue;
-      if (ptkConfigs && Array.isArray(ptkConfigs)) {
-        DOMAIN_PTK_MAP = {};
-        ptkConfigs.forEach(config => {
-          if (config.domain && config.ptkValue && config.enabled) {
-            DOMAIN_PTK_MAP[config.domain] = config.ptkValue;
-          }
-        });
-      }
-    }
     if (changes.autoLoginSites) {
       autoLoginSites = Array.isArray(changes.autoLoginSites.newValue) ? changes.autoLoginSites.newValue : [];
       initAutoLoginSystem();
     }
-    // 更新Freee配置 - 只有当新值存在时才更新
+    // Freee設定を更新 - 新しい値が存在する場合のみ更新
     if (changes.freeeUsername && changes.freeeUsername.newValue) {
       freeeConfig.username = changes.freeeUsername.newValue;
     }
@@ -150,7 +115,7 @@ chrome.storage.onChanged.addListener((changes, namespace) => {
     if (changes.freeeOtpSecret && changes.freeeOtpSecret.newValue) {
       freeeConfig.otpSecret = changes.freeeOtpSecret.newValue;
     }
-    // 更新AWS配置 - 只有当新值存在时才更新
+    // AWS設定を更新 - 新しい値が存在する場合のみ更新
     if (changes.awsUsername && changes.awsUsername.newValue) {
       awsConfig.username = changes.awsUsername.newValue;
     }
@@ -163,7 +128,7 @@ chrome.storage.onChanged.addListener((changes, namespace) => {
   }
 });
 
-// 监听来自background script的验证码通知
+// background scriptからの認証コード通知を監視する
 chrome.runtime.onMessage.addListener((request, sender, sendResponse) => {
   if (!checkExtensionContext()) return;
 
@@ -186,12 +151,12 @@ chrome.runtime.onMessage.addListener((request, sender, sendResponse) => {
 function isVerificationCodeField(element) {
   if (element.tagName !== 'INPUT') return false;
   
-  // 专门检测 Makeshop 的验证码输入框
+  // Makeshop専用の認証コード入力欄を検出する
   if (element.id === 'recoveryOrAuthCode') {
     return true;
   }
-  
-  // 检查placeholder是否包含"6文字"或其他验证码相关的关键词
+
+  // placeholderに「6文字」など認証コード関連のキーワードが含まれるか確認する
   const placeholder = (element.placeholder || '').toLowerCase();
   if (placeholder.includes('6文字') || placeholder.includes('6桁') || 
       placeholder.includes('認証') || placeholder.includes('コード')) {
@@ -209,7 +174,7 @@ function isVerificationCodeField(element) {
   
   const keywords = [
     'code', 'otp', 'verify', 'verification', 'pin', 'token',
-    '验证码', '验证', '校验码', '动态码', '短信码', '認証', 'recovery',
+    '認証', 'recovery',
     'sms', 'auth', 'factor', '2fa', 'mfa', 'totp'
   ];
   
@@ -223,7 +188,7 @@ function isVerificationCodeField(element) {
 }
 
 function findVerificationCodeFields() {
-  // 优先查找特定的 Makeshop 验证码输入框
+  // 特定のMakeshop認証コード入力欄を優先して探す
   const makeshopField = document.getElementById('recoveryOrAuthCode');
   if (makeshopField && !makeshopField.value) {
     return [makeshopField];
@@ -261,16 +226,16 @@ function findVerificationCodeFields() {
 
 function checkExtensionContext() {
   try {
-    // 尝试访问chrome.runtime来检查上下文是否有效
+    // chrome.runtimeへのアクセスを試みてコンテキストが有効か確認する
     return chrome.runtime && chrome.runtime.id;
   } catch (error) {
     return false;
   }
 }
 
-// Vue/React兼容的输入值设置方法
+// Vue/React対応の入力値設定メソッド
 function setInputValue(element, value) {
-  // 方法1: 使用原生setter绕过框架拦截
+  // 方法1: ネイティブのsetterを使ってフレームワークのインターセプトを回避する
   const nativeSetter = Object.getOwnPropertyDescriptor(
     window.HTMLInputElement.prototype, 'value'
   )?.set;
@@ -280,7 +245,7 @@ function setInputValue(element, value) {
     element.value = value;
   }
 
-  // Vue 3 / Vuetify需要InputEvent而非普通Event
+  // Vue 3 / Vuetifyでは通常のEventではなくInputEventが必要
   element.dispatchEvent(new InputEvent('input', {
     bubbles: true,
     data: value,
@@ -294,7 +259,7 @@ function setInputValue(element, value) {
 async function autoFillCode(fields, useCache = false) {
   if (!isAutoFillEnabled) return;
   
-  // 检查扩展上下文是否有效
+  // 拡張機能のコンテキストが有効か確認する
   if (!checkExtensionContext()) {
     console.log('Extension context invalidated, stopping auto-fill');
     return;
@@ -308,7 +273,7 @@ async function autoFillCode(fields, useCache = false) {
   try {
     let code = null;
     
-    // 总是获取最新的验证码，不使用缓存
+    // 常に最新の認証コードを取得し、キャッシュは使用しない
     const response = await chrome.runtime.sendMessage({ action: 'getLatestCode' });
     
     console.log('getLatestCode response:', JSON.stringify(response));
@@ -341,15 +306,15 @@ async function autoFillCode(fields, useCache = false) {
         setInputValue(fields[0], code);
         highlightField(fields[0], true);
 
-        // 添加Enter键监听器
+        // Enterキーのリスナーを追加
         addEnterKeySupport(fields[0]);
       } else if (fields.length > 1 && fields.length <= code.length) {
         for (let i = 0; i < fields.length && i < code.length; i++) {
           setInputValue(fields[i], code[i]);
           highlightField(fields[i], true);
         }
-        
-        // 给最后一个字段添加Enter键支持
+
+        // 最後のフィールドにEnterキー対応を追加
         if (fields.length > 0) {
           addEnterKeySupport(fields[fields.length - 1]);
         }
@@ -358,9 +323,9 @@ async function autoFillCode(fields, useCache = false) {
       lastFilledCode = code;
       lastFilledTime = now;
       
-      showNotification(`已填入Makeshop验证码: ${code}`, 'success');
+      showNotification(`Makeshopの認証コードを入力しました: ${code}`, 'success');
 
-      // 自动提交表单
+      // フォームを自動送信する
       setTimeout(() => {
         // Auto-submitting form after code fill
         submitForm(fields[0]);
@@ -399,20 +364,20 @@ function fillCodeDirectly(field, codeInfo) {
   
   // Filling fresh code directly
   
-  // 直接填充验证码（使用Vue兼容的方式）
+  // 認証コードを直接入力する（Vue対応の方法を使用）
   setInputValue(field, code);
   highlightField(field, true);
-  
-  // 添加Enter键支持
+
+  // Enterキー対応を追加
   addEnterKeySupport(field);
-  
-  // 更新状态
+
+  // 状態を更新する
   lastFilledCode = code;
   lastFilledTime = now;
   
-  showNotification(`已填入Makeshop验证码: ${code}`, 'success');
+  showNotification(`Makeshopの認証コードを入力しました: ${code}`, 'success');
 
-  // 自动提交表单
+  // フォームを自動送信する
   setTimeout(() => {
     // Auto-submitting form after code fill
     submitForm(field);
@@ -420,7 +385,7 @@ function fillCodeDirectly(field, codeInfo) {
 }
 
 function addEnterKeySupport(field) {
-  // 避免重复添加监听器
+  // リスナーの重複追加を避ける
   if (field.hasAttribute('data-enter-listener')) {
     return;
   }
@@ -431,8 +396,8 @@ function addEnterKeySupport(field) {
     if (event.key === 'Enter') {
       event.preventDefault();
       // Enter key pressed in verification field
-      
-      // 尝试提交表单
+
+      // フォームの送信を試みる
       submitForm(field);
     }
   });
@@ -451,33 +416,33 @@ function submitForm(field) {
       try {
         submitButton.click();
       } catch (e) {
-        showNotification('请手动点击送信按钮', 'info');
+        showNotification('送信ボタンを手動でクリックしてください', 'info');
       }
     }, 300);
   } else {
-    showNotification('请手动点击送信按钮', 'info');
+    showNotification('送信ボタンを手動でクリックしてください', 'info');
   }
 }
 
 function findSubmitButton(field) {
   // Looking for submit button
   
-  // 专门针对你提供的Makeshop按钮结构
+  // 提供されたMakeshopのボタン構造に特化した処理
   const makeshopSelectors = [
-    'button.v-btn.p-button.p-button-karte', // 完整的类名组合
-    'button[data-v-f84de33f].v-btn.p-button', // 带data属性的按钮
-    '.p-button-karte-inner', // 内部元素，然后找父按钮
-    'button.v-btn:has(.p-button-karte)', // 包含内部类的按钮
+    'button.v-btn.p-button.p-button-karte', // 完全なクラス名の組み合わせ
+    'button[data-v-f84de33f].v-btn.p-button', // data属性付きのボタン
+    '.p-button-karte-inner', // 内部要素を取得してから親ボタンを探す
+    'button.v-btn:has(.p-button-karte)', // 内部クラスを含むボタン
   ];
-  
+
   // Trying Makeshop-specific selectors
-  
-  // 方法1: 直接查找特定的Makeshop按钮
+
+  // 方法1: 特定のMakeshopボタンを直接探す
   for (const selector of makeshopSelectors) {
     try {
       let buttons;
       if (selector === '.p-button-karte-inner') {
-        // 特殊处理：先找内部元素，再找按钮
+        // 特殊処理: 先に内部要素を探し、その後ボタンを探す
         const innerElements = document.querySelectorAll(selector);
         buttons = Array.from(innerElements).map(el => el.closest('button')).filter(Boolean);
       } else {
@@ -497,7 +462,7 @@ function findSubmitButton(field) {
     }
   }
   
-  // 方法2: 查找所有按钮并检查文本内容
+  // 方法2: すべてのボタンを探してテキスト内容を確認する
   // Fallback: checking all buttons
   const allButtons = document.querySelectorAll('button, input[type="button"], input[type="submit"]');
   
@@ -510,7 +475,7 @@ function findSubmitButton(field) {
     }
   }
   
-  // 方法3: 最后的尝试 - 查找任何可见的按钮
+  // 方法3: 最後の手段 - 表示されている任意のボタンを探す
   // Last resort: looking for any visible button
   for (const button of allButtons) {
     if (button.offsetParent !== null && !button.disabled && button.textContent.trim()) {
@@ -572,11 +537,11 @@ function observePageChanges() {
     let shouldCheck = false;
     
     for (const mutation of mutations) {
-      // 检查是否有新增的节点
+      // ノードが追加されたか確認する
       if (mutation.type === 'childList' && mutation.addedNodes.length > 0) {
         for (const node of mutation.addedNodes) {
           if (node.nodeType === Node.ELEMENT_NODE) {
-            // 检查新增的节点是否是输入框或包含输入框
+            // 追加されたノードが入力欄、または入力欄を含むか確認する
             if (node.tagName === 'INPUT' || node.querySelector && node.querySelector('input')) {
               shouldCheck = true;
               break;
@@ -584,7 +549,7 @@ function observePageChanges() {
           }
         }
       }
-      // 检查属性变化（如style变化使元素可见）
+      // 属性の変化を確認する（styleの変化で要素が表示されるなど）
       else if (mutation.type === 'attributes') {
         const target = mutation.target;
         if (target.tagName === 'INPUT' || target.querySelector && target.querySelector('input')) {
@@ -596,13 +561,13 @@ function observePageChanges() {
     if (shouldCheck) {
       console.log('🔄 Page changed, checking for verification fields');
       setTimeout(() => {
-        // 检查一般的验证码字段
+        // 一般的な認証コードフィールドを確認する
         const codeFields = findVerificationCodeFields();
         if (codeFields.length > 0) {
           autoFillCode(codeFields);
         }
-        
-        // 也检查特定的Makeshop字段
+
+        // 特定のMakeshopフィールドも確認する
         const makeshopField = document.getElementById('recoveryOrAuthCode');
         if (makeshopField && !makeshopField.value) {
           // Found new Makeshop field via mutation observer
@@ -622,9 +587,9 @@ function observePageChanges() {
   // Page change observer activated
 }
 
-// 检查是否在Makeshop相关页面
+// Makeshop関連のページかどうかを確認する
 function isMakeshopPage() {
-  // 如果新系统已经接管了当前URL，旧的Makeshop处理器跳过
+  // 新システムが既に現在のURLを処理している場合、旧Makeshopハンドラはスキップする
   if (findMatchingSite()) {
     return false;
   }
@@ -639,16 +604,16 @@ function isMakeshopPage() {
   return isMakeshopDomain && (hasAuthPath || hasAuthField);
 }
 
-// 确保在页面完全加载后启动
+// ページが完全に読み込まれた後に起動することを保証する
 if (document.readyState === 'loading') {
   document.addEventListener('DOMContentLoaded', checkAndInitialize);
 } else {
-  // 如果页面已经加载完成，立即执行
+  // ページが既に読み込み完了している場合は即座に実行する
   checkAndInitialize();
 }
 
 function checkAndInitialize() {
-  // 等待一下让页面完全渲染
+  // ページが完全にレンダリングされるまで少し待つ
   setTimeout(() => {
     if (isMakeshopPage()) {
       // Makeshop page detected, initializing extension
@@ -659,38 +624,11 @@ function checkAndInitialize() {
   }, 500);
 }
 
-// PTK自动插入功能
-function checkAndInsertPTK() {
-  if (!isPtkEnabled) {
-    return;
-  }
-
-  const currentHostname = window.location.hostname;
-
-  // 检查当前域名是否在支持列表中
-  if (DOMAIN_PTK_MAP.hasOwnProperty(currentHostname)) {
-    const url = new URL(window.location.href);
-
-    // 检查ptk参数是否已存在
-    if (!url.searchParams.has('ptk')) {
-      // 添加对应域名的ptk参数值
-      url.searchParams.set('ptk', DOMAIN_PTK_MAP[currentHostname]);
-
-      console.log('PTK parameter added, redirecting to:', url.toString());
-
-      // 重定向到带有ptk参数的新URL
-      window.location.replace(url.toString());
-    } else {
-      console.log('PTK parameter already exists');
-    }
-  }
-}
-
 function initializeExtension() {
   // Initializing Makeshop auto-fill extension
   console.log('Makeshop auto-fill initialization started');
 
-  // 立即检查一次
+  // 即座に一度チェックする
   setTimeout(() => {
     // Initial verification field check
     const codeFields = findVerificationCodeFields();
@@ -699,7 +637,7 @@ function initializeExtension() {
     }
   }, 500);
 
-  // 专门针对 Makeshop 的字段检查
+  // Makeshop専用のフィールドチェック
   const checkMakeshopField = () => {
     if (!checkExtensionContext()) {
       // Extension context invalid, stopping timer
@@ -718,10 +656,10 @@ function initializeExtension() {
     if (makeshopField && !makeshopField.value) {
       console.log('Found empty recoveryOrAuthCode field, auto-filling now');
 
-      // 总是获取最新验证码，不使用缓存
+      // 常に最新の認証コードを取得し、キャッシュは使用しない
       autoFillCode([makeshopField], false);
 
-      // 如果成功填充了验证码，可以减少检查频率
+      // 認証コードの入力に成功した場合、チェック頻度を下げてもよい
       setTimeout(() => {
         if (makeshopField.value && makeshopFieldTimer) {
           clearInterval(makeshopFieldTimer);
@@ -733,7 +671,7 @@ function initializeExtension() {
     }
   };
   
-  // 立即检查一次
+  // 即座に一度チェックする
   // Starting immediate Makeshop field check
   setTimeout(checkMakeshopField, 1000);
   
@@ -762,14 +700,14 @@ document.addEventListener('keydown', (event) => {
     if (codeFields.length > 0) {
       autoFillCode(codeFields);
     } else {
-      showNotification('未找到验证码输入框', 'info');
+      showNotification('認証コードの入力欄が見つかりませんでした', 'info');
     }
   }
 });
 
-// ========== 统一自动登录系统 ==========
+// ========== 統合自動ログインシステム ==========
 
-// 通用选择器（按优先级）
+// 汎用セレクタ（優先順位順）
 const GENERIC_USERNAME_SELECTORS = [
   'input[autocomplete="username"]',
   'input[autocomplete="email"]',
@@ -808,9 +746,9 @@ const GENERIC_CODE_SELECTORS = [
   'input[maxlength="6"][type="number"]'
 ];
 
-const SUBMIT_BUTTON_TEXTS = ['ログイン', '送信', '認証', 'サインイン', 'Sign in', 'Sign In', 'Submit', 'Login', 'Log in', 'Next', '次へ', '確認', '登录', '提交'];
+const SUBMIT_BUTTON_TEXTS = ['ログイン', '送信', '認証', 'サインイン', 'Sign in', 'Sign In', 'Submit', 'Login', 'Log in', 'Next', '次へ', '確認'];
 
-// 查找匹配当前URL的网站配置
+// 現在のURLに一致するサイト設定を探す
 function findMatchingSite() {
   const currentUrl = window.location.href;
   for (const site of autoLoginSites) {
@@ -825,7 +763,7 @@ function findMatchingSite() {
   return null;
 }
 
-// 查找第一个匹配的元素
+// 最初に一致した要素を探す
 function querySelectorList(selectors) {
   for (const sel of selectors) {
     try {
@@ -836,7 +774,7 @@ function querySelectorList(selectors) {
   return null;
 }
 
-// 查找提交按钮（按文本匹配）
+// 送信ボタンを探す（テキストで照合）
 function findSubmitButtonByText(customText) {
   const texts = customText ? [customText, ...SUBMIT_BUTTON_TEXTS] : SUBMIT_BUTTON_TEXTS;
   const buttons = document.querySelectorAll('button, input[type="submit"], input[type="button"]');
@@ -851,7 +789,7 @@ function findSubmitButtonByText(customText) {
   return document.querySelector('button[type="submit"]:not([disabled])');
 }
 
-// 统一填充函数（Vue/React兼容）
+// 統合入力関数（Vue/React対応）
 function fillField(element, value) {
   if (!element || element.value === value) return false;
   const nativeSetter = Object.getOwnPropertyDescriptor(window.HTMLInputElement.prototype, 'value')?.set;
@@ -865,7 +803,7 @@ function fillField(element, value) {
   return true;
 }
 
-// 处理网站的自动登录
+// サイトの自動ログインを処理する
 const siteState = {
   filledUsername: false,
   filledPassword: false,
@@ -877,7 +815,7 @@ const siteState = {
 async function processSiteAutoFill() {
   if (!activeSite) return;
 
-  // 1) 用户名 + 密码
+  // 1) ユーザー名 + パスワード
   if (activeSite.username && !siteState.filledUsername) {
     const userField = querySelectorList(GENERIC_USERNAME_SELECTORS);
     if (userField && !userField.value) {
@@ -898,10 +836,10 @@ async function processSiteAutoFill() {
     }
   }
 
-  // 2) 如果用户名/密码刚填完，点击提交（除非有2FA直接出现）
+  // 2) ユーザー名/パスワードを入力し終えたら送信をクリックする（2FAが直接表示される場合を除く）
   const codeField = querySelectorList(GENERIC_CODE_SELECTORS);
 
-  // 没有验证码字段，但刚填了密码 → 提交登录
+  // 認証コードフィールドがなく、パスワードを入力したばかり → ログインを送信する
   if (!codeField && (siteState.filledUsername || siteState.filledPassword) && !siteState.clickedSubmit) {
     const submitBtn = findSubmitButtonByText();
     if (submitBtn) {
@@ -912,9 +850,9 @@ async function processSiteAutoFill() {
     return;
   }
 
-  // 3) 处理2FA验证码
+  // 3) 2FA認証コードを処理する
   if (codeField && !codeField.value && activeSite.twoFactorType && activeSite.twoFactorType !== 'none') {
-    if (siteState.filledCode) return; // 已填过本次
+    if (siteState.filledCode) return; // 今回は既に入力済み
 
     let code = null;
     if (activeSite.twoFactorType === 'totp' && activeSite.otpSecret) {
@@ -937,7 +875,7 @@ async function processSiteAutoFill() {
         });
         if (response && response.success && response.code) {
           const codeTimestamp = response.code.timestamp;
-          // 只用页面加载附近的邮件验证码（30秒缓冲）
+          // ページ読み込み前後のメール認証コードのみを使用する（30秒のバッファ）
           if (codeTimestamp < (pageLoadTime - 30000)) {
             console.log(`[${activeSite.name}] Skip old email code`);
             return;
@@ -954,7 +892,7 @@ async function processSiteAutoFill() {
       siteState.filledCode = true;
       console.log(`[${activeSite.name}] Code filled: ${code}`);
 
-      // 点击提交（验证码提交）
+      // 送信をクリックする（認証コードの送信）
       setTimeout(() => {
         const submitBtn = findSubmitButtonByText();
         if (submitBtn && Date.now() - siteState.lastCodeSubmit > 5000) {
@@ -974,7 +912,7 @@ function initAutoLoginSystem() {
   if (!activeSite) return;
 
   console.log(`[AutoLogin] Active site: ${activeSite.name}`);
-  // 重置状态
+  // 状態をリセットする
   Object.assign(siteState, {
     filledUsername: false,
     filledPassword: false,
@@ -983,7 +921,7 @@ function initAutoLoginSystem() {
     lastCodeSubmit: 0
   });
 
-  // 立即检查 + 定时检查 + MutationObserver
+  // 即時チェック + 定期チェック + MutationObserver
   const runCheck = () => processSiteAutoFill().catch(e => console.error('AutoLogin error:', e));
 
   setTimeout(runCheck, 500);
@@ -1004,15 +942,15 @@ function initAutoLoginSystem() {
   }
 }
 
-// ========== Freee自动填充功能 ==========
+// ========== Freee自動入力機能 ==========
 
-// 获取input元素的原生setter
+// input要素のネイティブsetterを取得する
 const inputValueSetter = Object.getOwnPropertyDescriptor(
   window.HTMLInputElement.prototype,
   'value'
 )?.set;
 
-// Freee登录页面自动填充
+// Freeeログインページの自動入力
 async function autoFillFreeeLogin() {
   if (!isFreeeAutoFillEnabled) {
     return;
@@ -1027,7 +965,7 @@ async function autoFillFreeeLogin() {
   const passwordField = document.querySelector('input[name=password]');
 
   if (usernameField && passwordField) {
-    // 填充用户名
+    // ユーザー名を入力する
     if (inputValueSetter) {
       inputValueSetter.call(usernameField, freeeConfig.username);
     } else {
@@ -1035,7 +973,7 @@ async function autoFillFreeeLogin() {
     }
     usernameField.dispatchEvent(new Event('input', { bubbles: true }));
 
-    // 填充密码
+    // パスワードを入力する
     if (inputValueSetter) {
       inputValueSetter.call(passwordField, freeeConfig.password);
     } else {
@@ -1045,7 +983,7 @@ async function autoFillFreeeLogin() {
 
     console.log('Freee login credentials filled');
 
-    // 自动点击登录按钮
+    // ログインボタンを自動でクリックする
     setTimeout(() => {
       const loginButton = document.querySelector('button[type=submit]');
       if (loginButton && loginButton.textContent.includes('ログイン')) {
@@ -1054,12 +992,12 @@ async function autoFillFreeeLogin() {
       }
     }, 500);
   } else {
-    // 字段未找到，稍后重试
+    // フィールドが見つからないため、後で再試行する
     setTimeout(autoFillFreeeLogin, 300);
   }
 }
 
-// Freee OTP页面自动填充
+// FreeeのOTPページの自動入力
 async function autoFillFreeeOTP() {
   if (!isFreeeAutoFillEnabled) {
     console.log('Freee auto-fill is disabled');
@@ -1074,24 +1012,24 @@ async function autoFillFreeeOTP() {
   const otpField = document.querySelector('input#__security_code');
 
   if (!otpField) {
-    // OTP字段未找到，稍后重试
+    // OTPフィールドが見つからないため、後で再試行する
     setTimeout(autoFillFreeeOTP, 300);
     return;
   }
 
   try {
-    // 生成TOTP
+    // TOTPを生成する
     const { otp, secondsRemaining } = await window.generateTOTP(freeeConfig.otpSecret);
 
     console.log(`Generated OTP: ${otp}, expires in ${secondsRemaining}s`);
 
-    // 如果剩余时间少于3秒，等待新的OTP
+    // 残り時間が3秒未満の場合、新しいOTPを待つ
     if (secondsRemaining < 3) {
       setTimeout(autoFillFreeeOTP, (secondsRemaining + 1) * 1000);
       return;
     }
 
-    // 填充OTP
+    // OTPを入力する
     if (inputValueSetter) {
       inputValueSetter.call(otpField, otp);
     } else {
@@ -1101,7 +1039,7 @@ async function autoFillFreeeOTP() {
 
     console.log('Freee OTP filled');
 
-    // 自动点击认证按钮
+    // 認証ボタンを自動でクリックする
     setTimeout(() => {
       const authButton = document.querySelector('button.vb-button');
       if (authButton && authButton.textContent.includes('認証')) {
@@ -1114,37 +1052,37 @@ async function autoFillFreeeOTP() {
   }
 }
 
-// 检查并执行Freee自动填充
+// Freeeの自動入力を確認して実行する
 function checkAndAutoFillFreee() {
   const pathname = window.location.pathname;
 
-  // 检查是否是freee域名
+  // freeeのドメインかどうかを確認する
   if (!window.location.hostname.includes('freee.co.jp')) {
     return;
   }
 
-  // 登录页面
+  // ログインページ
   if (pathname.startsWith('/sessions/new')) {
     console.log('Freee login page detected');
     setTimeout(autoFillFreeeLogin, 500);
   }
-  // OTP页面
+  // OTPページ
   else if (pathname.startsWith('/login/one_time_password')) {
     console.log('Freee OTP page detected');
     setTimeout(autoFillFreeeOTP, 500);
   }
 }
 
-// 在页面加载时执行freee自动填充检查
+// ページ読み込み時にFreeeの自動入力チェックを実行する
 if (document.readyState === 'loading') {
   document.addEventListener('DOMContentLoaded', checkAndAutoFillFreee);
 } else {
   checkAndAutoFillFreee();
 }
 
-// ========== AWS自动填充功能 ==========
+// ========== AWS自動入力機能 ==========
 
-// AWS登录页面自动填充
+// AWSログインページの自動入力
 async function autoFillAwsLogin() {
   if (!isAwsAutoFillEnabled) {
     console.log('AWS auto-fill is disabled');
@@ -1156,7 +1094,7 @@ async function autoFillAwsLogin() {
     return;
   }
 
-  // AWS IAM登录页面的输入框（新版界面）
+  // AWS IAMログインページの入力欄（新UI）
   const accountField = document.querySelector('input#account') ||
                        document.querySelector('input[name="account"]');
   const usernameField = document.querySelector('input#username') ||
@@ -1167,14 +1105,14 @@ async function autoFillAwsLogin() {
                         document.querySelector('input[name="password"]') ||
                         document.querySelector('input[type="password"]');
 
-  // 检查是否找到任何字段
+  // いずれかのフィールドが見つかったか確認する
   if (!accountField && !usernameField && !passwordField) {
-    // 字段未找到，稍后重试
+    // フィールドが見つからないため、後で再試行する
     setTimeout(autoFillAwsLogin, 300);
     return;
   }
 
-  // 填充账户ID（如果存在）
+  // アカウントIDを入力する（存在する場合）
   if (accountField && awsConfig.accountId && !accountField.value) {
     if (inputValueSetter) {
       inputValueSetter.call(accountField, awsConfig.accountId);
@@ -1186,7 +1124,7 @@ async function autoFillAwsLogin() {
     console.log('AWS account ID filled');
   }
 
-  // 填充用户名（如果存在）
+  // ユーザー名を入力する（存在する場合）
   if (usernameField && !usernameField.value) {
     if (inputValueSetter) {
       inputValueSetter.call(usernameField, awsConfig.username);
@@ -1198,7 +1136,7 @@ async function autoFillAwsLogin() {
     console.log('AWS username filled');
   }
 
-  // 填充密码（如果存在）
+  // パスワードを入力する（存在する場合）
   if (passwordField && !passwordField.value) {
     if (inputValueSetter) {
       inputValueSetter.call(passwordField, awsConfig.password);
@@ -1210,9 +1148,9 @@ async function autoFillAwsLogin() {
     console.log('AWS password filled');
   }
 
-  // 等待所有字段填充完成后，自动点击提交按钮
+  // すべてのフィールドの入力完了を待ってから、送信ボタンを自動でクリックする
   setTimeout(() => {
-    // 查找Sign in按钮
+    // Sign inボタンを探す
     const signInButton = document.querySelector('button#signin_button') ||
                         document.querySelector('button[type="submit"]') ||
                         document.querySelector('input[type="submit"]') ||
@@ -1229,7 +1167,7 @@ async function autoFillAwsLogin() {
   }, 800);
 }
 
-// AWS MFA页面自动填充
+// AWS MFAページの自動入力
 async function autoFillAwsMFA() {
   if (!isAwsAutoFillEnabled) {
     console.log('AWS auto-fill is disabled');
@@ -1241,7 +1179,7 @@ async function autoFillAwsMFA() {
     return;
   }
 
-  // 尝试多种选择器查找MFA输入框（注意：AWS使用驼峰式命名mfaCode）
+  // 複数のセレクタでMFA入力欄を探す（注意: AWSはキャメルケースのmfaCodeを使用）
   const mfaField = document.querySelector('input#mfaCode') ||
                    document.querySelector('input[name="mfaCode"]') ||
                    document.querySelector('input[data-testid="signin-input-mfa"]') ||
@@ -1259,7 +1197,7 @@ async function autoFillAwsMFA() {
 
   if (!mfaField) {
     console.log('AWS MFA field not found, retrying...');
-    // MFA字段未找到，稍后重试（最多重试10次）
+    // MFAフィールドが見つからないため、後で再試行する（最大10回まで）
     if (!autoFillAwsMFA.retryCount) autoFillAwsMFA.retryCount = 0;
     if (autoFillAwsMFA.retryCount < 10) {
       autoFillAwsMFA.retryCount++;
@@ -1271,12 +1209,12 @@ async function autoFillAwsMFA() {
     return;
   }
 
-  // 重置重试计数
+  // 再試行回数をリセットする
   autoFillAwsMFA.retryCount = 0;
   console.log('AWS MFA field found:', mfaField);
 
   try {
-    // 生成TOTP
+    // TOTPを生成する
     console.log('AWS OTP secret length:', awsConfig.otpSecret.length);
     console.log('AWS OTP secret (first 10 chars):', awsConfig.otpSecret.substring(0, 10) + '...');
 
@@ -1284,13 +1222,13 @@ async function autoFillAwsMFA() {
 
     console.log(`Generated AWS OTP: ${otp}, expires in ${secondsRemaining}s`);
 
-    // 如果剩余时间少于3秒，等待新的OTP
+    // 残り時間が3秒未満の場合、新しいOTPを待つ
     if (secondsRemaining < 3) {
       setTimeout(autoFillAwsMFA, (secondsRemaining + 1) * 1000);
       return;
     }
 
-    // 填充OTP
+    // OTPを入力する
     if (inputValueSetter) {
       inputValueSetter.call(mfaField, otp);
     } else {
@@ -1301,7 +1239,7 @@ async function autoFillAwsMFA() {
 
     console.log('AWS MFA code filled');
 
-    // 自动点击提交按钮（优先使用data-testid，避免点错按钮）
+    // 送信ボタンを自動でクリックする（誤クリックを避けるためdata-testidを優先使用）
     setTimeout(() => {
       const submitButton = document.querySelector('button[data-testid="mfa-submit-button"]') ||
                           document.querySelector('button[type="submit"]') ||
@@ -1325,18 +1263,18 @@ async function autoFillAwsMFA() {
   }
 }
 
-// 检查并执行AWS自动填充
+// AWSの自動入力を確認して実行する
 function checkAndAutoFillAws() {
   const hostname = window.location.hostname;
   const pathname = window.location.pathname;
 
 
-  // 检查是否是AWS登录页面
+  // AWSログインページかどうかを確認する
   if (!hostname.includes('signin.aws.amazon.com') && !hostname.includes('console.aws.amazon.com')) {
     return;
   }
 
-  // 首先检查是否有MFA输入框（最高优先级）
+  // まずMFA入力欄があるか確認する（最優先）
   const mfaField = document.querySelector('input#mfaCode') ||
                    document.querySelector('input[name="mfaCode"]') ||
                    document.querySelector('input[data-testid="signin-input-mfa"]') ||
@@ -1352,21 +1290,21 @@ function checkAndAutoFillAws() {
     return;
   }
 
-  // 检测是否是登录页面
+  // ログインページかどうかを判定する
   if (pathname.includes('/oauth') || pathname.includes('/signin') || pathname.includes('/authenticate')) {
     console.log('AWS login page detected');
     setTimeout(autoFillAwsLogin, 500);
   } else {
-    // 可能是登录流程的其他页面，继续检查
+    // ログインフローの他のページの可能性があるため、チェックを継続する
     console.log('AWS page detected, will continue checking for MFA field...');
   }
 }
 
-// 监听页面DOM变化，检测MFA页面出现
+// ページのDOM変化を監視し、MFAページの出現を検出する
 function observeAwsPageChanges() {
   const hostname = window.location.hostname;
 
-  // 只在AWS页面上监听
+  // AWSページ上でのみ監視する
   if (!hostname.includes('signin.aws.amazon.com') && !hostname.includes('console.aws.amazon.com')) {
     return;
   }
@@ -1375,12 +1313,12 @@ function observeAwsPageChanges() {
 
   let mfaDetected = false;
 
-  // 创建MutationObserver监听DOM变化
+  // MutationObserverを作成してDOM変化を監視する
   const observer = new MutationObserver((mutations) => {
-    // 避免重复检测
+    // 重複検出を避ける
     if (mfaDetected) return;
 
-    // 检查是否出现了MFA输入框（使用与autoFillAwsMFA相同的选择器）
+    // MFA入力欄が出現したか確認する（autoFillAwsMFAと同じセレクタを使用）
     const mfaField = document.querySelector('input#mfaCode') ||
                      document.querySelector('input[name="mfaCode"]') ||
                      document.querySelector('input[data-testid="signin-input-mfa"]') ||
@@ -1394,13 +1332,13 @@ function observeAwsPageChanges() {
     if (mfaField && isAwsAutoFillEnabled) {
       console.log('AWS MFA field detected via observer:', mfaField);
       mfaDetected = true;
-      // 断开观察器，避免重复触发
+      // 重複発火を避けるためオブザーバーを切断する
       observer.disconnect();
       setTimeout(autoFillAwsMFA, 500);
     }
   });
 
-  // 开始观察整个body的变化
+  // body全体の変化の監視を開始する
   if (document.body) {
     observer.observe(document.body, {
       childList: true,
@@ -1413,7 +1351,7 @@ function observeAwsPageChanges() {
   }
 }
 
-// 监听SPA页面导航（用于AWS单页应用）
+// SPAのページ遷移を監視する（AWSのシングルページアプリ向け）
 let lastAwsUrl = window.location.href;
 function checkAwsUrlChange() {
   const hostname = window.location.hostname;
@@ -1421,7 +1359,7 @@ function checkAwsUrlChange() {
     if (window.location.href !== lastAwsUrl) {
       console.log('AWS URL changed from', lastAwsUrl, 'to', window.location.href);
       lastAwsUrl = window.location.href;
-      // URL变化，重新检查
+      // URLが変化したため、再チェックする
       setTimeout(() => {
         checkAndAutoFillAws();
         observeAwsPageChanges();
@@ -1430,10 +1368,10 @@ function checkAwsUrlChange() {
   }
 }
 
-// 定期检查URL变化（用于SPA导航）
+// URL変化を定期的にチェックする（SPA遷移向け）
 setInterval(checkAwsUrlChange, 1000);
 
-// 在页面加载时执行AWS自动填充检查
+// ページ読み込み時にAWSの自動入力チェックを実行する
 if (document.readyState === 'loading') {
   document.addEventListener('DOMContentLoaded', () => {
     checkAndAutoFillAws();
@@ -1445,9 +1383,9 @@ if (document.readyState === 'loading') {
   observeAwsPageChanges();
 }
 
-// ========== kintone自动填充功能 ==========
+// ========== kintone自動入力機能 ==========
 
-// 根据域名获取kintone配置
+// ドメインに応じてkintoneの設定を取得する
 function getKintoneConfig() {
   const hostname = window.location.hostname;
   if (hostname.includes('dev-ourvalue.cybozu.com')) {
@@ -1458,7 +1396,7 @@ function getKintoneConfig() {
   return kintoneConfig;
 }
 
-// kintone登录页面自动填充
+// kintoneログインページの自動入力
 async function autoFillKintoneLogin() {
   if (!isKintoneAutoFillEnabled) {
     console.log('kintone auto-fill is disabled');
@@ -1472,20 +1410,20 @@ async function autoFillKintoneLogin() {
     return;
   }
 
-  // kintone登录页面的输入框
+  // kintoneログインページの入力欄
   const usernameField = document.querySelector('input[name="username"]') ||
                         document.querySelector('input#username-\\:0-text');
   const passwordField = document.querySelector('input[name="password"]') ||
                         document.querySelector('input#password-\\:1-text');
 
-  // 检查是否找到字段
+  // フィールドが見つかったか確認する
   if (!usernameField && !passwordField) {
-    // 字段未找到，稍后重试
+    // フィールドが見つからないため、後で再試行する
     setTimeout(autoFillKintoneLogin, 300);
     return;
   }
 
-  // 填充用户名
+  // ユーザー名を入力する
   if (usernameField && !usernameField.value) {
     if (inputValueSetter) {
       inputValueSetter.call(usernameField, config.username);
@@ -1497,7 +1435,7 @@ async function autoFillKintoneLogin() {
     console.log('kintone username filled');
   }
 
-  // 填充密码
+  // パスワードを入力する
   if (passwordField && !passwordField.value) {
     if (inputValueSetter) {
       inputValueSetter.call(passwordField, config.password);
@@ -1509,9 +1447,9 @@ async function autoFillKintoneLogin() {
     console.log('kintone password filled');
   }
 
-  // 等待所有字段填充完成后，自动点击提交按钮
+  // すべてのフィールドの入力完了を待ってから、送信ボタンを自動でクリックする
   setTimeout(() => {
-    // 查找登录按钮
+    // ログインボタンを探す
     const loginButton = document.querySelector('input.login-button[type="submit"]') ||
                         document.querySelector('button.login-button[type="submit"]') ||
                         Array.from(document.querySelectorAll('input[type="submit"], button[type="submit"]')).find(btn =>
@@ -1526,7 +1464,7 @@ async function autoFillKintoneLogin() {
   }, 500);
 }
 
-// kintone二段认证页面自动填充
+// kintone二段階認証ページの自動入力
 async function autoFillKintoneOTP() {
   if (!isKintoneAutoFillEnabled) {
     console.log('kintone auto-fill is disabled');
@@ -1540,14 +1478,14 @@ async function autoFillKintoneOTP() {
     return;
   }
 
-  // 尝试多种选择器查找OTP输入框
+  // 複数のセレクタでOTP入力欄を探す
   const otpField = document.querySelector('input[name="tfaPassword"]') ||
                    document.querySelector('input#tfaPassword-\\:2-text') ||
                    document.querySelector('input[maxlength="6"][autocomplete="off"]');
 
   if (!otpField) {
     console.log('kintone OTP field not found, retrying...');
-    // OTP字段未找到，稍后重试（最多重试10次）
+    // OTPフィールドが見つからないため、後で再試行する（最大10回まで）
     if (!autoFillKintoneOTP.retryCount) autoFillKintoneOTP.retryCount = 0;
     if (autoFillKintoneOTP.retryCount < 10) {
       autoFillKintoneOTP.retryCount++;
@@ -1559,12 +1497,12 @@ async function autoFillKintoneOTP() {
     return;
   }
 
-  // 重置重试计数
+  // 再試行回数をリセットする
   autoFillKintoneOTP.retryCount = 0;
   console.log('kintone OTP field found:', otpField);
 
   try {
-    // 生成TOTP
+    // TOTPを生成する
     console.log('kintone OTP secret length:', config.otpSecret.length);
     console.log('kintone OTP secret (first 10 chars):', config.otpSecret.substring(0, 10) + '...');
 
@@ -1572,13 +1510,13 @@ async function autoFillKintoneOTP() {
 
     console.log(`Generated kintone OTP: ${otp}, expires in ${secondsRemaining}s`);
 
-    // 如果剩余时间少于3秒，等待新的OTP
+    // 残り時間が3秒未満の場合、新しいOTPを待つ
     if (secondsRemaining < 3) {
       setTimeout(autoFillKintoneOTP, (secondsRemaining + 1) * 1000);
       return;
     }
 
-    // 填充OTP
+    // OTPを入力する
     if (inputValueSetter) {
       inputValueSetter.call(otpField, otp);
     } else {
@@ -1589,7 +1527,7 @@ async function autoFillKintoneOTP() {
 
     console.log('kintone OTP code filled');
 
-    // 自动点击提交按钮
+    // 送信ボタンを自動でクリックする
     setTimeout(() => {
       const submitButton = document.querySelector('input.login-button[type="button"]') ||
                           document.querySelector('button.login-button[type="button"]') ||
@@ -1611,16 +1549,16 @@ async function autoFillKintoneOTP() {
   }
 }
 
-// 检查并执行kintone自动填充
+// kintoneの自動入力を確認して実行する
 function checkAndAutoFillKintone() {
   const hostname = window.location.hostname;
 
-  // 检查是否是kintone登录页面
+  // kintoneログインページかどうかを確認する
   if (!hostname.includes('cybozu.com')) {
     return;
   }
 
-  // 首先检查是否有OTP输入框（最高优先级）
+  // まずOTP入力欄があるか確認する（最優先）
   const otpField = document.querySelector('input[name="tfaPassword"]') ||
                    document.querySelector('input#tfaPassword-\\:2-text');
 
@@ -1630,7 +1568,7 @@ function checkAndAutoFillKintone() {
     return;
   }
 
-  // 检测是否是登录页面
+  // ログインページかどうかを判定する
   const usernameField = document.querySelector('input[name="username"]');
   const passwordField = document.querySelector('input[name="password"]');
 
@@ -1638,16 +1576,16 @@ function checkAndAutoFillKintone() {
     console.log('kintone login page detected');
     setTimeout(autoFillKintoneLogin, 500);
   } else {
-    // 可能是登录流程的其他页面，继续检查
+    // ログインフローの他のページの可能性があるため、チェックを継続する
     console.log('kintone page detected, will continue checking for OTP field...');
   }
 }
 
-// 监听页面DOM变化，检测OTP页面出现
+// ページのDOM変化を監視し、OTPページの出現を検出する
 function observeKintonePageChanges() {
   const hostname = window.location.hostname;
 
-  // 只在kintone页面上监听
+  // kintoneページ上でのみ監視する
   if (!hostname.includes('cybozu.com')) {
     return;
   }
@@ -1656,12 +1594,12 @@ function observeKintonePageChanges() {
 
   let otpDetected = false;
 
-  // 创建MutationObserver监听DOM变化
+  // MutationObserverを作成してDOM変化を監視する
   const observer = new MutationObserver((mutations) => {
-    // 避免重复检测
+    // 重複検出を避ける
     if (otpDetected) return;
 
-    // 检查是否出现了OTP输入框
+    // OTP入力欄が出現したか確認する
     const otpField = document.querySelector('input[name="tfaPassword"]') ||
                      document.querySelector('input#tfaPassword-\\:2-text') ||
                      document.querySelector('input[maxlength="6"][autocomplete="off"]');
@@ -1669,13 +1607,13 @@ function observeKintonePageChanges() {
     if (otpField && isKintoneAutoFillEnabled) {
       console.log('kintone OTP field detected via observer:', otpField);
       otpDetected = true;
-      // 断开观察器，避免重复触发
+      // 重複発火を避けるためオブザーバーを切断する
       observer.disconnect();
       setTimeout(autoFillKintoneOTP, 500);
     }
   });
 
-  // 开始观察整个body的变化
+  // body全体の変化の監視を開始する
   if (document.body) {
     observer.observe(document.body, {
       childList: true,
@@ -1688,7 +1626,7 @@ function observeKintonePageChanges() {
   }
 }
 
-// 在页面加载时执行kintone自动填充检查
+// ページ読み込み時にkintoneの自動入力チェックを実行する
 if (document.readyState === 'loading') {
   document.addEventListener('DOMContentLoaded', () => {
     checkAndAutoFillKintone();
